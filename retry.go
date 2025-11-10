@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-type RetryFunc func() error
+type RetryFunc[T any] func() (T, error)
 type RetryPolicy func(attempt int, delay time.Duration, timeout *time.Duration) time.Duration
 type RetryOption func(*RetryConfig)
 
@@ -16,7 +16,7 @@ type RetryConfig struct {
 	timeout     *time.Duration
 }
 
-func Retry(action RetryFunc, retryOptions ...RetryOption) error {
+func Retry[T any](action RetryFunc[T], retryOptions ...RetryOption) (T, error) {
 	conf := &RetryConfig{
 		maxAttempts: 5,
 		retryPolicy: ExponentialBackoff,
@@ -27,11 +27,12 @@ func Retry(action RetryFunc, retryOptions ...RetryOption) error {
 		setOption(conf)
 	}
 
+	var result T
 	var err error
 	for i := 0; i < conf.maxAttempts; i++ {
 		delay := conf.retryPolicy(i, conf.delay, conf.timeout)
 
-		err = action()
+		result, err = action()
 		if err != nil {
 			time.Sleep(delay)
 		} else {
@@ -39,7 +40,7 @@ func Retry(action RetryFunc, retryOptions ...RetryOption) error {
 		}
 	}
 
-	return err
+	return result, err
 }
 
 func ExponentialBackoff(attempt int, delay time.Duration, timeout *time.Duration) time.Duration {
